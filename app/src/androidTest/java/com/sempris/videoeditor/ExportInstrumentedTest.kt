@@ -10,7 +10,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sempris.videoeditor.editor.model.EditProject
 import com.sempris.videoeditor.editor.model.SourceVideo
 import com.sempris.videoeditor.editor.ops.CutRange
+import com.sempris.videoeditor.editor.model.VideoFilter
 import com.sempris.videoeditor.editor.ops.Join
+import com.sempris.videoeditor.editor.ops.SetFilter
 import com.sempris.videoeditor.editor.ops.SetSpeed
 import com.sempris.videoeditor.editor.ops.Split
 import com.sempris.videoeditor.editor.ops.ToggleAudio
@@ -121,7 +123,36 @@ class ExportInstrumentedTest {
         assertFalse(hasAudio(out))
     }
 
+    @Test fun warmFilterMakesColorsWarmer() {
+        val plain = export(projectOf(a))
+        val warm = export(SetFilter(VideoFilter.WARM).apply(projectOf(a)))
+        assertDuration(3_000, warm)
+        assertTrue(hasAudio(warm))
+        // Warmer means more red compared to blue in the same frame.
+        val (plainRed, plainBlue) = averageRedBlue(plain, 1_500)
+        val (warmRed, warmBlue) = averageRedBlue(warm, 1_500)
+        assertTrue("red/blue should go up: $plainRed/$plainBlue -> $warmRed/$warmBlue",
+            warmRed / warmBlue > plainRed / plainBlue * 1.1)
+    }
+
     // --- helpers ---
+
+    /** Average red and blue (0-255) of the frame at [timeMs]. */
+    private fun averageRedBlue(file: File, timeMs: Long): Pair<Double, Double> {
+        val frame = MediaMetadataRetriever().use {
+            it.setDataSource(file.path)
+            it.getFrameAtTime(timeMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+        }
+        var red = 0.0
+        var blue = 0.0
+        val pixels = IntArray(frame.width * frame.height)
+        frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+        pixels.forEach {
+            red += (it shr 16) and 0xFF
+            blue += it and 0xFF
+        }
+        return red / pixels.size to blue / pixels.size
+    }
 
     private fun source(asset: String): SourceVideo {
         val file = File(context.cacheDir, asset)

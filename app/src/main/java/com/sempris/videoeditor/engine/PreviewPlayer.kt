@@ -7,6 +7,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.sempris.videoeditor.editor.model.EditProject
+import com.sempris.videoeditor.editor.model.VideoFilter
 
 /**
  * Plays the edited clips live in the Editor, using the same clip ranges as the export
@@ -22,6 +23,10 @@ class PreviewPlayer(context: Context) {
 
     private var project: EditProject = EditProject()
 
+    /** The effects pipeline is only set up once a filter is first used: plain playback is lighter. */
+    private var effectsPipelineReady = false
+    private var shownFilter = VideoFilter.NONE
+
     init {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyClipSettings()
@@ -36,6 +41,7 @@ class PreviewPlayer(context: Context) {
             return
         }
         val position = newProject.locate(timelineMs.coerceIn(0, newProject.durationMs))!!
+        applyFilter(newProject.filter)
         val clip = newProject.clips[position.clipIndex]
         player.setMediaItems(
             CompositionBuilder.previewItems(newProject),
@@ -75,6 +81,21 @@ class PreviewPlayer(context: Context) {
     fun pause() = player.pause()
 
     fun release() = player.release()
+
+    /** Shows the filter live, with the same effects the export uses. */
+    private fun applyFilter(filter: VideoFilter) {
+        if (filter == shownFilter) return
+        shownFilter = filter
+        val effects = CompositionBuilder.filterEffects(filter)
+        if (!effectsPipelineReady) {
+            if (effects.isEmpty()) return
+            // ExoPlayer sets up its effects pipeline when it prepares: go back to idle first.
+            // setProject prepares again right after this.
+            player.stop()
+            effectsPipelineReady = true
+        }
+        player.setVideoEffects(effects)
+    }
 
     /** Muted clips play silently and sped-up clips play fast, like they will in the saved video. */
     private fun applyClipSettings() {

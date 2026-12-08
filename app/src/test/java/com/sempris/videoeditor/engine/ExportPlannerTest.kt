@@ -1,7 +1,9 @@
 package com.sempris.videoeditor.engine
 
 import com.sempris.videoeditor.editor.model.EditProject
+import com.sempris.videoeditor.editor.model.VideoFilter
 import com.sempris.videoeditor.editor.ops.CutRange
+import com.sempris.videoeditor.editor.ops.SetFilter
 import com.sempris.videoeditor.editor.ops.SetSpeed
 import com.sempris.videoeditor.editor.ops.ToggleAudio
 import com.sempris.videoeditor.editor.projectOf
@@ -102,6 +104,13 @@ class ExportPlannerTest {
     @Test fun `fast motion on a part of a joined video re-encodes`() {
         val plan = ExportPlanner.plan(SetSpeed(2_000, 4_000, 1.5f).apply(projectOf(video("a"), video("b"))))
         assertEquals(ExportMode.REENCODE, plan.mode)
+    }
+
+    @Test fun `warm filter re-encodes and keeps the frame size`() {
+        val plan = ExportPlanner.plan(SetFilter(VideoFilter.WARM).apply(projectOf(video("a"))))
+        assertEquals(ExportMode.REENCODE, plan.mode)
+        assertTrue(plan.takesLonger)
+        assertNull(plan.outputWidth)
     }
 
     @Test fun `forced re-encode is used as the retry after a failed copy`() {

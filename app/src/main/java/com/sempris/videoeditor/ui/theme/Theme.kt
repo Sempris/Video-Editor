@@ -16,6 +16,9 @@ object ActionColors {
     val Cut = Color(0xFFE0413A)
     val Sound = Color(0xFFF28C28)
     val Fast = Color(0xFFC2185B)
+    val Filter = Color(0xFF0E9F9A)
+    /** Tint that hints at the warm filter on the timeline and in the "Warm" pop. */
+    val WarmTint = Color(0xFFFF9800)
     /** The marked part (between the two handles) that Cut and Fast act on. */
     val Mark = Color(0xFFFFC107)
     val Save = Color(0xFF2E9E4F)

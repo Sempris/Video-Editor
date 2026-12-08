@@ -1,6 +1,7 @@
 package com.sempris.videoeditor.engine
 
 import com.sempris.videoeditor.editor.model.EditProject
+import com.sempris.videoeditor.editor.model.VideoFilter
 
 /**
  * Output settings. Only [SAME_AS_INPUT] is used today; [SMALL_FOR_SHARING] is ready for a
@@ -63,7 +64,8 @@ data class ExportPlan(
  * - Keep the input's own codecs so Transformer copies samples instead of re-encoding.
  * - A single clip that starts mid-file uses trim optimization (re-encodes only the first frames).
  * - Joining clips whose formats differ needs a re-encode to H.264 + AAC.
- * - Fast motion changes every frame's timing, so it always needs a re-encode.
+ * - Fast motion changes every frame's timing, and a filter changes every pixel, so both always
+ *   need a re-encode.
  * - A clip that starts mid-file in a multi-clip export is re-encoded, because a copy would have to
  *   start at the key frame before the handle and so keep part of the removed piece. MP4 edit lists
  *   are not used for the same reason: the removed part would stay recoverable in the file.
@@ -102,7 +104,8 @@ object ExportPlanner {
         val copyAudio = includeAudio && audioClips.size == clips.size && sameAudioFormat
 
         val mode = when {
-            forceReencode || needsResize || project.hasSpeedChange -> ExportMode.REENCODE
+            forceReencode || needsResize || project.hasSpeedChange || project.filter != VideoFilter.NONE ->
+                ExportMode.REENCODE
             clips.size == 1 -> if (clips[0].startMs > 0) ExportMode.TRIM_OPTIMIZED else ExportMode.COPY
             sameVideoFormat && clips.all { it.startMs == 0L } -> ExportMode.COPY
             else -> ExportMode.REENCODE

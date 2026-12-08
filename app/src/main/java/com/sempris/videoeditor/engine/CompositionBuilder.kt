@@ -3,12 +3,14 @@ package com.sempris.videoeditor.engine
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.SpeedParameters
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbAdjustment
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -19,6 +21,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.sempris.videoeditor.editor.model.Clip
 import com.sempris.videoeditor.editor.model.EditProject
+import com.sempris.videoeditor.editor.model.VideoFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,18 +84,16 @@ object CompositionBuilder {
             builder.setTransmuxAudio(plan.copyAudio)
         }
         if (plan.mode == ExportMode.REENCODE) {
+            val videoEffects = mutableListOf<Effect>()
+            videoEffects += filterEffects(project.filter)
             val width = plan.outputWidth
             val height = plan.outputHeight
             if (width != null && height != null) {
                 // Mixed sizes are fitted (letterboxed) into one frame.
-                builder.setEffects(
-                    Effects(
-                        /* audioProcessors= */ emptyList(),
-                        /* videoEffects= */ listOf(
-                            Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT),
-                        ),
-                    ),
-                )
+                videoEffects += Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+            }
+            if (videoEffects.isNotEmpty()) {
+                builder.setEffects(Effects(/* audioProcessors= */ emptyList(), videoEffects))
             }
             if (plan.toneMapHdr) {
                 builder.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
@@ -179,6 +180,18 @@ object CompositionBuilder {
                 progressJob.cancel()
             }
         }
+    }
+
+    /** The Media3 effects that make up a filter. The preview and the export both use these. */
+    fun filterEffects(filter: VideoFilter): List<Effect> = when (filter) {
+        VideoFilter.NONE -> emptyList()
+        VideoFilter.WARM -> listOf(
+            RgbAdjustment.Builder()
+                .setRedScale(1.12f)
+                .setGreenScale(1.03f)
+                .setBlueScale(0.84f)
+                .build(),
+        )
     }
 
     /** The same speed for a whole clip; each sped-up part is its own clip. */

@@ -1,7 +1,8 @@
 package com.sempris.videoeditor.editor.model
 
 /**
- * Everything the user has done so far: the clips in playing order.
+ * Everything the user has done so far: the clips in playing order, plus settings for the whole
+ * video.
  *
  * It is immutable. Every edit makes a new project, so undo is just going back to an earlier one,
  * and preview and export always read the same single source of truth.
@@ -12,6 +13,8 @@ data class EditProject(
     val clips: List<Clip> = emptyList(),
     /** Next free clip id. Kept in the project so that operations stay pure functions. */
     val nextClipId: Long = 1,
+    /** Color look applied to the whole video. */
+    val filter: VideoFilter = VideoFilter.NONE,
 ) {
     val isEmpty: Boolean get() = clips.isEmpty()
 

@@ -68,6 +68,8 @@ fun Timeline(
     cutStartMs: Long,
     cutEndMs: Long,
     effect: EditEffect?,
+    /** Tints the frames so a filter on the whole video shows here too. */
+    warmTint: Boolean,
     onScrubStart: () -> Unit,
     onSeek: (Long) -> Unit,
     onHandlesChange: (Long, Long) -> Unit,
@@ -122,6 +124,15 @@ fun Timeline(
                     )
                 }
             }
+        }
+        if (warmTint) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 14.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ActionColors.WarmTint.copy(alpha = 0.22f)),
+            )
         }
 
         val slopPx = with(density) { TouchSlop.toPx() }

@@ -13,6 +13,7 @@ video to the gallery (Movies/Simple Video Editor).
 | **Split** (scissors) | blue | Saves two videos at once: everything before the playhead and everything after it. |
 | **Cut** (bin) | red | Removes the part between the two yellow handles on the timeline. |
 | **Fast** (fast-forward) | pink | Fast motion for the part between the handles: each tap steps 1× → 1.5× → 2× → back to normal. Tap **All** first to speed up the whole video. The button shows the part's current speed. |
+| **Filter** (sun, top bar) | teal | Gives the whole video a warm, golden look; tap again to take it off. The button shows which filter is on, and the preview shows it live. More filters can be added later. |
 | **Sound** (speaker) | orange | Turns the sound off for the whole video, or back on. |
 | **Undo** (top left) | purple | Goes back one step. Nothing is lost until you save. |
 | **Save** (top right) | green | Writes the edited video, then shows Watch and Share. |
@@ -62,19 +63,23 @@ the debug key to your own key, uninstall the app first.
 app/src/main/java/com/sempris/videoeditor/
   ui/          Compose screens: home, editor, saving; shared components; theme; EditorViewModel
   editor/      pure Kotlin, no Android imports
-    model/       SourceVideo, Clip, EditProject
-    ops/         EditOperation + Join, MoveClip, Split, CutRange, SetSpeed, ToggleAudio
+    model/       SourceVideo, Clip, EditProject, VideoFilter
+    ops/         EditOperation + Join, MoveClip, Split, CutRange, SetSpeed, SetFilter, ToggleAudio
     history/     UndoStack of EditProject snapshots
   engine/      CompositionBuilder (EditProject -> Media3 Composition, runs Transformer),
                PreviewPlayer (ExoPlayer), ExportPresets + ExportPlanner, ExportService
   media/       Photo Picker, VideoProbe, MediaStore saver, thumbnail loader, Watch/Share intents
 ```
 
-Each tap runs one `EditOperation`. An operation takes the current `EditProject` (a list of clips,
-each with a source, start, end, keep-audio flag and speed) and returns a new one. The preview and the
-export both read that same project, so what you see is what gets saved. To add a feature, add an
-operation, plus a field on `Clip` if needed, and map that field to a Media3 setting in
-`CompositionBuilder`.
+Each tap runs one `EditOperation`. An operation takes the current `EditProject` and returns a new
+one. The project is a list of clips, each with a source, start, end, keep-audio flag and speed,
+plus settings for the whole video, such as the filter. The preview and the export both read that
+same project, so what you see is what gets saved.
+
+- To add a filter, add an entry to `VideoFilter` and map it to Media3 effects in
+  `CompositionBuilder.filterEffects`. The Filter button, the preview and the export all pick it up.
+- To add another feature, add an operation, plus a field on `Clip` if needed, and map that field
+  to a Media3 setting in `CompositionBuilder`.
 
 ### How exports stay fast
 
@@ -89,7 +94,8 @@ operation, plus a field on `Clip` if needed, and map that field to a Media3 sett
 - **Re-encode** (shows "this one takes longer"): used in three cases.
   - Joining videos of different formats. The result is H.264 + AAC, and mixed sizes are fitted
     into the first video's frame.
-  - Fast motion, because it changes the timing of every frame.
+  - Fast motion, because it changes the timing of every frame, and a filter, because it changes
+    every pixel.
   - A cut in the middle of a video. A copy has to start at a key frame, so up to a second of the
     removed part would stay in the file. A re-encode cuts at the exact frame. MP4 edit lists are
     not used either: with them, the removed part can still be recovered from the file.
@@ -105,7 +111,8 @@ or switch apps meanwhile.
   planner.
 - `./gradlew connectedDebugAndroidTest` (with the phone connected): exports small sample clips
   (`app/src/androidTest/assets`) and checks each result's duration and sound track. It covers
-  copy, remove sound, split, cut, join, mixed-format join and fast motion.
+  copy, remove sound, split, cut, join, mixed-format join, fast motion and the warm filter (which
+  checks that the saved frames really are warmer).
 - Manual checklist on the phone: portrait, landscape, HDR, 4K and a video over 30 minutes; join
   portrait with landscape; split and cut a long video; switch apps while saving.
 

@@ -13,10 +13,12 @@ import androidx.media3.common.Player
 import com.sempris.videoeditor.R
 import com.sempris.videoeditor.editor.history.UndoStack
 import com.sempris.videoeditor.editor.model.EditProject
+import com.sempris.videoeditor.editor.model.VideoFilter
 import com.sempris.videoeditor.editor.ops.CutRange
 import com.sempris.videoeditor.editor.ops.EditOperation
 import com.sempris.videoeditor.editor.ops.Join
 import com.sempris.videoeditor.editor.ops.MoveClip
+import com.sempris.videoeditor.editor.ops.SetFilter
 import com.sempris.videoeditor.editor.ops.SetSpeed
 import com.sempris.videoeditor.editor.ops.Split
 import com.sempris.videoeditor.editor.ops.ToggleAudio
@@ -52,6 +54,9 @@ sealed interface EditEffect {
 
     /** The marked part now plays at [speed]. */
     data class Speed(val speed: Float, override val id: Long) : EditEffect
+
+    /** The whole video now has [filter]. */
+    data class Filter(val filter: VideoFilter, override val id: Long) : EditEffect
 }
 
 /**
@@ -242,6 +247,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         seekTo(playheadAfter)
         effect = EditEffect.Speed(speed, ++effectCounter)
         return true
+    }
+
+    /** Filter: the next color look for the whole video (none -> warm -> none). */
+    fun nextFilter() {
+        val filter = SetFilter.next(project.filter)
+        if (apply(SetFilter(filter))) effect = EditEffect.Filter(filter, ++effectCounter)
     }
 
     /** Speaker: sound off for the whole video, or back on. */

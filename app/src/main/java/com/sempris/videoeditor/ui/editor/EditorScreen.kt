@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import com.sempris.videoeditor.R
+import com.sempris.videoeditor.editor.model.VideoFilter
 import com.sempris.videoeditor.ui.EditEffect
 import com.sempris.videoeditor.ui.EditorViewModel
 import com.sempris.videoeditor.ui.components.BigActionButton
@@ -84,6 +85,13 @@ fun EditorScreen(vm: EditorViewModel, onAddVideos: () -> Unit) {
                 onClick = { if (vm.undo()) haptics.tick() },
             )
             Spacer(Modifier.weight(1f))
+            RoundButton(
+                R.drawable.ic_filter,
+                filterLabel(project.filter),
+                ActionColors.Filter,
+                onClick = { haptics.tick(); vm.nextFilter() },
+            )
+            Spacer(Modifier.width(12.dp))
             if (vm.saveTakesLonger) {
                 Text("⏳", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(end = 8.dp))
             }
@@ -124,6 +132,7 @@ fun EditorScreen(vm: EditorViewModel, onAddVideos: () -> Unit) {
             cutStartMs = vm.cutStartMs,
             cutEndMs = vm.cutEndMs,
             effect = vm.effect,
+            warmTint = project.filter == VideoFilter.WARM,
             onScrubStart = vm::startScrub,
             onSeek = vm::seekTo,
             onHandlesChange = vm::setHandles,
@@ -179,6 +188,7 @@ private fun Preview(vm: EditorViewModel, modifier: Modifier) {
     ) {
         ContentFrame(player = vm.preview.player, modifier = Modifier.fillMaxSize(), keepContentOnReset = true)
         SpeedPop(vm.effect)
+        FilterPop(vm.effect)
         AnimatedVisibility(!vm.isPlaying, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             Box(
                 Modifier.size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)),
@@ -217,6 +227,39 @@ private fun SpeedPop(effect: EditEffect?) {
         fontSize = 96.sp,
         modifier = Modifier.graphicsLayer {
             val scale = 0.6f + p * 0.9f
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - p
+        },
+    )
+}
+
+/** The Filter button's word: the filter that is on, or "Filter" when none is. */
+@Composable
+private fun filterLabel(filter: VideoFilter): String = stringResource(
+    when (filter) {
+        VideoFilter.NONE -> R.string.filter
+        VideoFilter.WARM -> R.string.filter_warm
+    },
+)
+
+/** A warm glow washes over the video and the filter's name pops up when it changes. */
+@Composable
+private fun FilterPop(effect: EditEffect?) {
+    val filterEffect = effect as? EditEffect.Filter ?: return
+    val progress = remember(filterEffect.id) { Animatable(0f) }
+    LaunchedEffect(filterEffect.id) { progress.animateTo(1f, tween(900)) }
+    val p = progress.value
+    if (p >= 1f) return
+    val glow = if (filterEffect.filter == VideoFilter.WARM) ActionColors.WarmTint else Color.White
+    Box(Modifier.fillMaxSize().background(glow.copy(alpha = 0.45f * (1f - p))))
+    Text(
+        filterLabel(filterEffect.filter).let { if (filterEffect.filter == VideoFilter.NONE) "✕" else it },
+        color = Color.White,
+        style = MaterialTheme.typography.headlineLarge,
+        fontSize = 64.sp,
+        modifier = Modifier.graphicsLayer {
+            val scale = 0.7f + p * 0.6f
             scaleX = scale
             scaleY = scale
             alpha = 1f - p
