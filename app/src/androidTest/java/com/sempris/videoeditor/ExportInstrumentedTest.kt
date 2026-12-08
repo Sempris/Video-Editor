@@ -11,6 +11,7 @@ import com.sempris.videoeditor.editor.model.EditProject
 import com.sempris.videoeditor.editor.model.SourceVideo
 import com.sempris.videoeditor.editor.ops.CutRange
 import com.sempris.videoeditor.editor.ops.Join
+import com.sempris.videoeditor.editor.ops.SetSpeed
 import com.sempris.videoeditor.editor.ops.Split
 import com.sempris.videoeditor.editor.ops.ToggleAudio
 import com.sempris.videoeditor.engine.CompositionBuilder
@@ -98,6 +99,26 @@ class ExportInstrumentedTest {
         val out = export(project)
         assertDuration(5_000, out)
         assertTrue(hasAudio(out))
+    }
+
+    @Test fun fastMotionWholeVideo() {
+        // 3 s at 2x -> 1.5 s.
+        val out = export(SetSpeed(0, 3_000, 2f).apply(projectOf(a)))
+        assertDuration(1_500, out)
+        assertTrue(hasAudio(out))
+    }
+
+    @Test fun fastMotionPart() {
+        // 1..2 s at 1.5x: 1 s + 0.667 s + 1 s.
+        val out = export(SetSpeed(1_000, 2_000, 1.5f).apply(projectOf(a)))
+        assertDuration(2_667, out)
+        assertTrue(hasAudio(out))
+    }
+
+    @Test fun fastMotionWithoutSound() {
+        val out = export(ToggleAudio.apply(SetSpeed(0, 3_000, 1.5f).apply(projectOf(a))))
+        assertDuration(2_000, out)
+        assertFalse(hasAudio(out))
     }
 
     // --- helpers ---

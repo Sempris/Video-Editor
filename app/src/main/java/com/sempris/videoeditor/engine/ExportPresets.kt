@@ -63,6 +63,7 @@ data class ExportPlan(
  * - Keep the input's own codecs so Transformer copies samples instead of re-encoding.
  * - A single clip that starts mid-file uses trim optimization (re-encodes only the first frames).
  * - Joining clips whose formats differ needs a re-encode to H.264 + AAC.
+ * - Fast motion changes every frame's timing, so it always needs a re-encode.
  * - A clip that starts mid-file in a multi-clip export is re-encoded, because a copy would have to
  *   start at the key frame before the handle and so keep part of the removed piece. MP4 edit lists
  *   are not used for the same reason: the removed part would stay recoverable in the file.
@@ -101,7 +102,7 @@ object ExportPlanner {
         val copyAudio = includeAudio && audioClips.size == clips.size && sameAudioFormat
 
         val mode = when {
-            forceReencode || needsResize -> ExportMode.REENCODE
+            forceReencode || needsResize || project.hasSpeedChange -> ExportMode.REENCODE
             clips.size == 1 -> if (clips[0].startMs > 0) ExportMode.TRIM_OPTIMIZED else ExportMode.COPY
             sameVideoFormat && clips.all { it.startMs == 0L } -> ExportMode.COPY
             else -> ExportMode.REENCODE
@@ -157,7 +158,11 @@ object ExportPlanner {
         return (w and 1.inv()) to (h and 1.inv())
     }
 
-    /** Size of the kept parts at the sources' average bitrate, plus 10 % for re-encoding overhead. */
+    /**
+     * Size of the kept parts at the sources' average bitrate, plus 10 % for re-encoding overhead.
+     * Uses the source length even for sped-up parts: the encoder spends about as many bytes on
+     * those frames, and over-estimating only makes the free-space check safer.
+     */
     fun estimateBytes(project: EditProject): Long =
-        (project.clips.sumOf { it.source.bytesPerMs * it.durationMs } * 1.1).toLong()
+        (project.clips.sumOf { it.source.bytesPerMs * it.sourceDurationMs } * 1.1).toLong()
 }

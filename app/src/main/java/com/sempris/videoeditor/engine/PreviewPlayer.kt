@@ -24,7 +24,7 @@ class PreviewPlayer(context: Context) {
 
     init {
         player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyClipVolume()
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyClipSettings()
         })
     }
 
@@ -36,9 +36,14 @@ class PreviewPlayer(context: Context) {
             return
         }
         val position = newProject.locate(timelineMs.coerceIn(0, newProject.durationMs))!!
-        player.setMediaItems(CompositionBuilder.previewItems(newProject), position.clipIndex, position.offsetInClipMs)
+        val clip = newProject.clips[position.clipIndex]
+        player.setMediaItems(
+            CompositionBuilder.previewItems(newProject),
+            position.clipIndex,
+            clip.toSourceMs(position.offsetInClipMs),
+        )
         player.prepare()
-        applyClipVolume()
+        applyClipSettings()
     }
 
     /** Where the preview is, in timeline time. */
@@ -46,12 +51,15 @@ class PreviewPlayer(context: Context) {
         get() {
             if (project.isEmpty) return 0
             val index = player.currentMediaItemIndex.coerceIn(0, project.clips.lastIndex)
-            return project.timelinePosition(index, player.currentPosition)
+            // The player counts in source time; sped-up clips take less time in the edited video.
+            val clip = project.clips[index]
+            return project.timelinePosition(index, clip.toTimelineMs(player.currentPosition))
         }
 
     fun seekTo(timelineMs: Long) {
         val position = project.locate(timelineMs) ?: return
-        player.seekTo(position.clipIndex, position.offsetInClipMs)
+        val clip = project.clips[position.clipIndex]
+        player.seekTo(position.clipIndex, clip.toSourceMs(position.offsetInClipMs))
     }
 
     fun play() {
@@ -68,9 +76,10 @@ class PreviewPlayer(context: Context) {
 
     fun release() = player.release()
 
-    /** Muted clips play silently, like they will sound in the saved video. */
-    private fun applyClipVolume() {
+    /** Muted clips play silently and sped-up clips play fast, like they will in the saved video. */
+    private fun applyClipSettings() {
         val clip = project.clips.getOrNull(player.currentMediaItemIndex) ?: return
         player.volume = if (clip.keepAudio) 1f else 0f
+        if (player.playbackParameters.speed != clip.speed) player.setPlaybackSpeed(clip.speed)
     }
 }

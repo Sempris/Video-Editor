@@ -20,6 +20,9 @@ data class EditProject(
     /** True when at least one clip plays sound. */
     val hasAudibleAudio: Boolean get() = clips.any { it.hasAudibleAudio }
 
+    /** True when any part plays faster than normal. */
+    val hasSpeedChange: Boolean get() = clips.any { it.isSpedUp }
+
     /** True when the sound is on for every clip that has a sound track. */
     val isAudioOn: Boolean get() = clips.none { it.source.hasAudio && !it.keepAudio }
 
@@ -27,8 +30,8 @@ data class EditProject(
     fun clipStartMs(index: Int): Long = clips.take(index).sumOf { it.durationMs }
 
     /**
-     * Finds the clip playing at [timelineMs] and the position inside that clip, measured from the
-     * clip's own start (not the source's). Positions past the end land at the end of the last clip.
+     * Finds the clip playing at [timelineMs] and the position inside that clip, measured in
+     * edited-video time from the clip's own start (not the source's). Positions past the end land at the end of the last clip.
      */
     fun locate(timelineMs: Long): Position? {
         if (clips.isEmpty()) return null

@@ -135,26 +135,32 @@ fun PillButton(
     color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    small: Boolean = false,
+    contentColor: Color = Color.White,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction)
     Surface(
         color = color,
-        contentColor = Color.White,
+        contentColor = contentColor,
         shape = RoundedCornerShape(50),
         shadowElevation = 4.dp,
         modifier = modifier
-            .defaultMinSize(minHeight = 80.dp)
+            .defaultMinSize(minHeight = if (small) 48.dp else 80.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = if (small) 18.dp else 28.dp, vertical = if (small) 8.dp else 16.dp),
         ) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(36.dp))
-            Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 12.dp))
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(if (small) 28.dp else 36.dp))
+            Text(
+                label,
+                style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = if (small) 8.dp else 12.dp),
+            )
         }
     }
 }

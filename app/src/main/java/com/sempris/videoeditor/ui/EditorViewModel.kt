@@ -17,6 +17,7 @@ import com.sempris.videoeditor.editor.ops.CutRange
 import com.sempris.videoeditor.editor.ops.EditOperation
 import com.sempris.videoeditor.editor.ops.Join
 import com.sempris.videoeditor.editor.ops.MoveClip
+import com.sempris.videoeditor.editor.ops.SetSpeed
 import com.sempris.videoeditor.editor.ops.Split
 import com.sempris.videoeditor.editor.ops.ToggleAudio
 import com.sempris.videoeditor.engine.ExportController
@@ -48,6 +49,9 @@ sealed interface EditEffect {
 
     /** The speaker changed. */
     data class Sound(val on: Boolean, override val id: Long) : EditEffect
+
+    /** The marked part now plays at [speed]. */
+    data class Speed(val speed: Float, override val id: Long) : EditEffect
 }
 
 /**
@@ -205,6 +209,41 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         return changed
     }
 
+    /** Speed of the marked part, shown on the Fast button. */
+    val markedSpeed: Float get() = SetSpeed.speedAt(project, cutStartMs)
+
+    /** Whether the handles mark the whole video. */
+    val isWholeVideoMarked: Boolean get() = cutStartMs <= 0 && cutEndMs >= project.durationMs
+
+    /** Marks the whole video, so Fast speeds up everything. */
+    fun markWholeVideo() {
+        setHandles(0, project.durationMs)
+    }
+
+    /** Fast: the marked part plays 1.5x, then 2x, then normal again. */
+    fun fast(): Boolean {
+        val start = cutStartMs
+        val end = cutEndMs
+        val wholeVideo = isWholeVideoMarked
+        val speed = SetSpeed.nextSpeed(markedSpeed)
+        val newLength = SetSpeed.lengthAfter(project, start, end, speed)
+        // Keep the playhead on the same moment of the video.
+        val playheadInPart = playheadMs in start..end
+        val playheadAfter = if (playheadInPart) {
+            start + SetSpeed.lengthAfter(project, start, playheadMs, speed)
+        } else if (playheadMs > end) {
+            playheadMs - (end - start) + newLength
+        } else {
+            playheadMs
+        }
+        if (!apply(SetSpeed(start, end, speed))) return false
+        // The same part stays marked, so the next tap changes it again.
+        if (wholeVideo) setHandles(0, project.durationMs) else setHandles(start, start + newLength)
+        seekTo(playheadAfter)
+        effect = EditEffect.Speed(speed, ++effectCounter)
+        return true
+    }
+
     /** Speaker: sound off for the whole video, or back on. */
     fun toggleSound() {
         apply(ToggleAudio)
@@ -256,7 +295,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         playheadMs = playheadMs.coerceIn(0, project.durationMs)
         preview.setProject(project, playheadMs)
         val duration = project.durationMs
-        if (cutEndMs > duration || cutEndMs - cutStartMs >= duration) resetHandles() else setHandles(cutStartMs, cutEndMs)
+        if (cutEndMs > duration || cutEndMs <= cutStartMs) resetHandles() else setHandles(cutStartMs, cutEndMs)
         if (project.isEmpty) goHome()
     }
 

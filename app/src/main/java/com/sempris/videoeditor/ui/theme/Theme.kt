@@ -15,6 +15,9 @@ object ActionColors {
     val Split = Color(0xFF1E7BE0)
     val Cut = Color(0xFFE0413A)
     val Sound = Color(0xFFF28C28)
+    val Fast = Color(0xFFC2185B)
+    /** The marked part (between the two handles) that Cut and Fast act on. */
+    val Mark = Color(0xFFFFC107)
     val Save = Color(0xFF2E9E4F)
     val Undo = Color(0xFF7A5AF8)
     val Watch = Color(0xFF1E7BE0)

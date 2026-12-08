@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -41,16 +42,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import com.sempris.videoeditor.R
 import com.sempris.videoeditor.ui.EditEffect
 import com.sempris.videoeditor.ui.EditorViewModel
 import com.sempris.videoeditor.ui.components.BigActionButton
+import com.sempris.videoeditor.ui.components.PillButton
 import com.sempris.videoeditor.ui.components.RoundButton
 import com.sempris.videoeditor.ui.components.formatTime
 import com.sempris.videoeditor.ui.components.rememberHaptics
 import com.sempris.videoeditor.ui.theme.ActionColors
+import com.sempris.videoeditor.ui.theme.Ink
 
 /** Preview on top, the timeline and filmstrip below it, four big buttons at the bottom. */
 @Composable
@@ -94,11 +98,25 @@ fun EditorScreen(vm: EditorViewModel, onAddVideos: () -> Unit) {
 
         Preview(vm, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
 
-        Text(
-            "${formatTime(vm.playheadMs)} / ${formatTime(project.durationMs)}",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) {
+            Text(
+                "${formatTime(vm.playheadMs)} / ${formatTime(project.durationMs)}",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            // Marks the whole video, so Fast can speed up everything at once.
+            PillButton(
+                R.drawable.ic_select_all,
+                stringResource(R.string.all),
+                if (vm.isWholeVideoMarked) ActionColors.Neutral else ActionColors.Mark,
+                onClick = { haptics.tick(); vm.markWholeVideo() },
+                small = true,
+                contentColor = if (vm.isWholeVideoMarked) Color.White else Ink,
+            )
+        }
 
         Timeline(
             project = project,
@@ -124,8 +142,8 @@ fun EditorScreen(vm: EditorViewModel, onAddVideos: () -> Unit) {
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             val buttonModifier = Modifier.weight(1f)
             BigActionButton(R.drawable.ic_add, stringResource(R.string.add), ActionColors.Add, onClick = {
@@ -137,6 +155,13 @@ fun EditorScreen(vm: EditorViewModel, onAddVideos: () -> Unit) {
                 if (vm.split()) haptics.tick() else haptics.reject()
             }, modifier = buttonModifier)
             BinButton(vm.effect, onClick = { if (vm.cut()) haptics.tick() else haptics.reject() }, modifier = buttonModifier)
+            BigActionButton(
+                R.drawable.ic_fast,
+                speedLabel(vm.markedSpeed) ?: stringResource(R.string.fast),
+                ActionColors.Fast,
+                onClick = { if (vm.fast()) haptics.tick() else haptics.reject() },
+                modifier = buttonModifier,
+            )
             SoundButton(vm.project.isAudioOn, onClick = { haptics.tick(); vm.toggleSound() }, modifier = buttonModifier)
         }
     }
@@ -153,6 +178,7 @@ private fun Preview(vm: EditorViewModel, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         ContentFrame(player = vm.preview.player, modifier = Modifier.fillMaxSize(), keepContentOnReset = true)
+        SpeedPop(vm.effect)
         AnimatedVisibility(!vm.isPlaying, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             Box(
                 Modifier.size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)),
@@ -167,6 +193,35 @@ private fun Preview(vm: EditorViewModel, modifier: Modifier) {
             }
         }
     }
+}
+
+/** "1.5x" / "2x" for a sped-up part, or null at normal speed. */
+fun speedLabel(speed: Float): String? = when {
+    speed == 1f -> null
+    speed % 1f == 0f -> "${speed.toInt()}×"
+    else -> "$speed×"
+}
+
+/** A big "2×" that zooms over the video and fades when Fast is tapped. */
+@Composable
+private fun SpeedPop(effect: EditEffect?) {
+    val speedEffect = effect as? EditEffect.Speed ?: return
+    val progress = remember(speedEffect.id) { Animatable(0f) }
+    LaunchedEffect(speedEffect.id) { progress.animateTo(1f, tween(900)) }
+    val p = progress.value
+    if (p >= 1f) return
+    Text(
+        speedLabel(speedEffect.speed) ?: "1×",
+        color = Color.White,
+        style = MaterialTheme.typography.headlineLarge,
+        fontSize = 96.sp,
+        modifier = Modifier.graphicsLayer {
+            val scale = 0.6f + p * 0.9f
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - p
+        },
+    )
 }
 
 /** The bin wobbles when a part falls into it. */

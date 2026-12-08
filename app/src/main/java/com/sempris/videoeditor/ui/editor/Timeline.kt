@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -37,7 +39,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sempris.videoeditor.editor.model.Clip
 import com.sempris.videoeditor.editor.model.EditProject
 import com.sempris.videoeditor.media.rememberFrame
@@ -54,7 +58,8 @@ private enum class DragTarget { PLAYHEAD, START, END }
 
 /**
  * The whole edited video as one strip of frames. Drag anywhere to move the playhead; drag the two
- * chunky red handles to mark a part for the bin.
+ * chunky yellow handles to mark a part for the bin or for fast motion. Sped-up parts are tinted
+ * and labelled with their speed.
  */
 @Composable
 fun Timeline(
@@ -164,9 +169,9 @@ fun Timeline(
             val endX = xOf(cutEndMs)
 
             // The marked part.
-            drawRect(ActionColors.Cut.copy(alpha = 0.38f), Offset(startX, top), Size(endX - startX, stripHeight))
-            drawRect(ActionColors.Cut, Offset(startX, top), Size(endX - startX, 4.dp.toPx()))
-            drawRect(ActionColors.Cut, Offset(startX, size.height - top - 4.dp.toPx()), Size(endX - startX, 4.dp.toPx()))
+            drawRect(ActionColors.Mark.copy(alpha = 0.3f), Offset(startX, top), Size(endX - startX, stripHeight))
+            drawRect(ActionColors.Mark, Offset(startX, top), Size(endX - startX, 4.dp.toPx()))
+            drawRect(ActionColors.Mark, Offset(startX, size.height - top - 4.dp.toPx()), Size(endX - startX, 4.dp.toPx()))
             drawHandle(startX)
             drawHandle(endX)
 
@@ -207,12 +212,13 @@ fun Timeline(
 
 private fun DrawScope.drawHandle(x: Float) {
     val w = HandleWidth.toPx()
-    drawRoundRect(ActionColors.Cut, Offset(x - w / 2, 0f), Size(w, size.height), CornerRadius(8.dp.toPx()))
+    drawRoundRect(ActionColors.Mark, Offset(x - w / 2, 0f), Size(w, size.height), CornerRadius(8.dp.toPx()))
+    drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(x - w / 2, 0f), Size(w, size.height), CornerRadius(8.dp.toPx()), style = Stroke(1.5.dp.toPx()))
     // Grip lines, so it looks like something to grab.
     val gripTop = size.height / 2 - 12.dp.toPx()
     for (i in -1..1) {
         val gx = x + i * 5.dp.toPx()
-        drawLine(Color.White, Offset(gx, gripTop), Offset(gx, gripTop + 24.dp.toPx()), 2.dp.toPx())
+        drawLine(Color.Black.copy(alpha = 0.6f), Offset(gx, gripTop), Offset(gx, gripTop + 24.dp.toPx()), 2.dp.toPx())
     }
 }
 
@@ -232,5 +238,25 @@ private fun ClipFrames(clip: Clip, modifier: Modifier) {
                 }
             }
         }
+        speedLabel(clip.speed)?.let { label ->
+            Box(Modifier.fillMaxSize().background(ActionColors.Fast.copy(alpha = 0.35f)))
+            SpeedBadge(label, Modifier.align(Alignment.TopStart).padding(3.dp))
+        }
     }
+}
+
+/** A small "2×" tag on sped-up parts. */
+@Composable
+fun SpeedBadge(label: String, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        color = Color.White,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(ActionColors.Fast)
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    )
 }

@@ -144,6 +144,7 @@ fun ClipStrip(
                     ) {
                         Text("${index + 1}", color = Color.Black, fontSize = 15.sp)
                     }
+                    speedLabel(clip.speed)?.let { SpeedBadge(it, Modifier.align(Alignment.BottomEnd).padding(5.dp)) }
                 }
             }
         }

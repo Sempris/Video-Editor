@@ -2,7 +2,10 @@ package com.sempris.videoeditor.engine
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.SpeedParameters
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
@@ -57,6 +60,13 @@ object CompositionBuilder {
         val items = project.clips.map { clip ->
             EditedMediaItem.Builder(mediaItem(clip))
                 .setRemoveAudio(!plan.includeAudio || !clip.keepAudio)
+                .setDurationUs(clip.source.durationMs * 1000)
+                .apply {
+                    if (clip.isSpedUp) {
+                        // Fast motion keeps the pitch, so voices don't sound squeaky.
+                        setSpeed(SpeedParameters(ConstantSpeed(clip.speed), /* shouldMaintainPitch= */ true))
+                    }
+                }
                 .build()
         }
         val sequence = if (plan.includeAudio) {
@@ -169,6 +179,13 @@ object CompositionBuilder {
                 progressJob.cancel()
             }
         }
+    }
+
+    /** The same speed for a whole clip; each sped-up part is its own clip. */
+    private class ConstantSpeed(private val speed: Float) : SpeedProvider {
+        override fun getSpeed(timeUs: Long): Float = speed
+
+        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
     }
 
     /** Error codes that mean the source can't be read, so a re-encode retry is pointless. */

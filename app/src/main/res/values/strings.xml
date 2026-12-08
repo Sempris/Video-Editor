@@ -8,6 +8,8 @@
     <string name="split">Split</string>
     <string name="cut">Cut</string>
     <string name="sound">Sound</string>
+    <string name="fast">Fast</string>
+    <string name="all">All</string>
     <string name="mute">Mute</string>
     <string name="save">Save</string>
     <string name="undo">Undo</string>

@@ -11,13 +11,16 @@ video to the gallery (Movies/Simple Video Editor).
 |---|---|---|
 | **Add** (+) | green | Pick more videos; they are joined after the current ones. Press and hold a tile in the filmstrip, then drag it, to change the order. |
 | **Split** (scissors) | blue | Saves two videos at once: everything before the playhead and everything after it. |
-| **Cut** (bin) | red | Removes the part between the two red handles on the timeline. |
+| **Cut** (bin) | red | Removes the part between the two yellow handles on the timeline. |
+| **Fast** (fast-forward) | pink | Fast motion for the part between the handles: each tap steps 1× → 1.5× → 2× → back to normal. Tap **All** first to speed up the whole video. The button shows the part's current speed. |
 | **Sound** (speaker) | orange | Turns the sound off for the whole video, or back on. |
 | **Undo** (top left) | purple | Goes back one step. Nothing is lost until you save. |
 | **Save** (top right) | green | Writes the edited video, then shows Watch and Share. |
 
-Tap the video to play or pause it. Drag on the timeline to move the playhead. The two red
-handles mark the part the bin removes.
+Tap the video to play or pause it. Drag on the timeline to move the playhead. The two yellow
+handles mark the part that Cut removes and that Fast speeds up; **All** marks the whole video.
+Sped-up parts show pink on the timeline with a "1.5×" or "2×" tag, and the preview plays them
+fast. Fast motion keeps the pitch of voices, so they don't sound squeaky.
 
 ## Build and install
 
@@ -60,7 +63,7 @@ app/src/main/java/com/sempris/videoeditor/
   ui/          Compose screens: home, editor, saving; shared components; theme; EditorViewModel
   editor/      pure Kotlin, no Android imports
     model/       SourceVideo, Clip, EditProject
-    ops/         EditOperation + Join, MoveClip, Split, CutRange, ToggleAudio
+    ops/         EditOperation + Join, MoveClip, Split, CutRange, SetSpeed, ToggleAudio
     history/     UndoStack of EditProject snapshots
   engine/      CompositionBuilder (EditProject -> Media3 Composition, runs Transformer),
                PreviewPlayer (ExoPlayer), ExportPresets + ExportPlanner, ExportService
@@ -68,7 +71,7 @@ app/src/main/java/com/sempris/videoeditor/
 ```
 
 Each tap runs one `EditOperation`. An operation takes the current `EditProject` (a list of clips,
-each with a source, start, end and keep-audio flag) and returns a new one. The preview and the
+each with a source, start, end, keep-audio flag and speed) and returns a new one. The preview and the
 export both read that same project, so what you see is what gets saved. To add a feature, add an
 operation, plus a field on `Clip` if needed, and map that field to a Media3 setting in
 `CompositionBuilder`.
@@ -83,11 +86,13 @@ operation, plus a field on `Clip` if needed, and map that field to a Media3 sett
 - **Trim-optimized**: used when a single clip starts in the middle of the file, as in the second
   half of a split. Transformer re-encodes only the frames before the first key frame, and falls
   back to a normal export if it can't.
-- **Re-encode** (shows "this one takes longer"): used to join videos of different formats (the
-  result is H.264 + AAC; mixed sizes are fitted into the first video's frame) and for a cut in the
-  middle of a video. A copy has to start at a key frame, so up to a second of the removed part
-  would stay in the file. A re-encode cuts at the exact frame. MP4 edit lists are not used either:
-  with them, the removed part can still be recovered from the file.
+- **Re-encode** (shows "this one takes longer"): used in three cases.
+  - Joining videos of different formats. The result is H.264 + AAC, and mixed sizes are fitted
+    into the first video's frame.
+  - Fast motion, because it changes the timing of every frame.
+  - A cut in the middle of a video. A copy has to start at a key frame, so up to a second of the
+    removed part would stay in the file. A re-encode cuts at the exact frame. MP4 edit lists are
+    not used either: with them, the removed part can still be recovered from the file.
 
 If a copy fails on an unusual file, the export is retried once with a re-encode. Before it starts,
 an export checks that there is enough free space. It writes to a temp file and moves the video to
@@ -100,7 +105,7 @@ or switch apps meanwhile.
   planner.
 - `./gradlew connectedDebugAndroidTest` (with the phone connected): exports small sample clips
   (`app/src/androidTest/assets`) and checks each result's duration and sound track. It covers
-  copy, remove sound, split, cut, join and mixed-format join.
+  copy, remove sound, split, cut, join, mixed-format join and fast motion.
 - Manual checklist on the phone: portrait, landscape, HDR, 4K and a video over 30 minutes; join
   portrait with landscape; split and cut a long video; switch apps while saving.
 
